@@ -367,4 +367,14 @@ bool getBool(json js,const string &key)
 	return js[key].get<bool>();
 }
 
+bool open_db(const string &dbpath)
+{
+	if(sqlite3_open("data_4.x.db",&db)!=SQLITE_OK)
+	{
+		printf("%s[ERROR]Can't open db file\n",getTime().c_str());
+		return 0;
+	}
+	sqlite3_exec(db,"PRAGMA journal_mode=WAL;",nullptr,nullptr,nullptr);
+	return 1;
+}
 #endif

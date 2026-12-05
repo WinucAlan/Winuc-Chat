@@ -3,11 +3,8 @@
 sqlite3 *db=nullptr;
 int main()
 {
-	if(sqlite3_open("data_4.x.db",&db)!=SQLITE_OK)
-	{
-		printf("%s[ERROR]Can't open db file\n",getTime().c_str());
+	if(!open_db("data_4.x.db"))
 		return 1;
-	}
 	init();
 	Server svr;
 	svr.Get("/",[](const Request &req,Response &res){
@@ -33,7 +30,7 @@ int main()
 		printf("%s[INFO]New request:IP=%s Method=%s path=%s\n",getTime().c_str(),real_ip.c_str(),req.method.c_str(),req.path.c_str());
 	});
 	
-	svr.listen("0.0.0.0",8888);
+	svr.listen("localhost",8888);
 	printf("%s[INFO]Server listening...\n",getTime().c_str());
 	return 0;
 }
