@@ -42,12 +42,18 @@
     .sidebar-header > div { flex-shrink: 0; }
     .sidebar-header button { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-primary); margin-left: 0.5rem; }
     .chat-list { flex: 1; overflow-y: auto; overflow-x: hidden; }
+    
+    /* 列表项及右侧状态区域 */
     .chat-item { padding: 1rem; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; min-width: 0; }
     .chat-item:hover, .chat-item.active { background: var(--bg-body); }
-    .chat-name { font-weight: 500; display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1; overflow: hidden; }
+    .chat-name { font-weight: 500; display: flex; align-items: center; min-width: 0; flex: 1; overflow: hidden; }
     .chat-name > .chat-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .unread-dot { width: 8px; height: 8px; background: var(--danger); border-radius: 50%; flex-shrink: 0; }
-    .chat-time { font-size: 0.75rem; color: var(--text-secondary); flex-shrink: 0; }
+    
+    /* 右侧区域：未读显示红点，已读显示时间 */
+    .chat-meta { flex-shrink: 0; display: flex; align-items: center; justify-content: center; min-width: 24px; }
+    .unread-dot { width: 8px; height: 8px; background: var(--danger); border-radius: 50%; }
+    .chat-time { font-size: 0.75rem; color: var(--text-secondary); }
+
     .sidebar-footer { padding: 1rem; border-top: 1px solid var(--border); }
     .apply-btn { width: 100%; padding: 0.75rem; background: var(--bg-body); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; color: var(--text-primary); font-weight: 500; display: flex; justify-content: center; align-items: center; gap: 0.5rem; }
     .badge { background: var(--danger); color: white; font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 10px; }
@@ -67,7 +73,6 @@
     .message.self .msg-content { background: var(--bg-msg-self); }
     .msg-content img { max-width: 240px; max-height: 320px; border-radius: 8px; display: block; }
     .msg-content a { color: var(--accent); text-decoration: none; word-break: break-all; }
-    /* 文件下载链接：文件名过长时显示省略号 */
     .msg-content a.file-link {
       display: inline-block;
       max-width: 100%;
@@ -80,7 +85,6 @@
     .msg-content .msg-pending { opacity: 0.65; }
     .msg-time { font-size: 0.7rem; color: var(--text-secondary); margin-top: 0.25rem; }
 
-    /* 消息操作按钮（引用 / 撤回） */
     .msg-actions { display: none; position: absolute; top: -12px; right: 0; gap: 4px; z-index: 2; }
     .message:hover .msg-actions { display: flex; }
     .msg-action-btn {
@@ -92,7 +96,6 @@
     .msg-action-btn:hover { color: var(--accent); border-color: var(--accent); }
     .msg-action-btn[data-action="recall"]:hover { color: var(--danger); border-color: var(--danger); }
 
-    /* 消息内部引用块 */
     .msg-quote {
       display: block; cursor: pointer;
       padding: 4px 8px; margin: -2px 0 6px 0;
@@ -113,7 +116,6 @@
     }
     .msg-quote:hover { background: rgba(37, 99, 235, 0.12); }
 
-    /* 输入区引用条 */
     .quote-bar {
       display: flex; align-items: center; gap: 0.5rem;
       padding: 0.5rem 1rem;
@@ -193,7 +195,6 @@
       <div class="chat-header"><h3 id="chat-title">主群</h3></div>
       <div id="messages" class="messages"></div>
 
-      <!-- 引用预览条 -->
       <div id="quote-bar" class="quote-bar hidden">
         <div class="quote-bar-content">
           <span id="quote-bar-name" class="quote-bar-name"></span>
@@ -273,8 +274,7 @@
   function isTempId(id) { return typeof id === 'string' && id.startsWith('temp_'); }
   function genTempId() { return 'temp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
 
-  // ============ 1.5 引用 / 文件名编解码（利用隐形标记携带元数据） ============
-  // U+2063 (INVISIBLE SEPARATOR)：肉眼不可见，不会与普通用户输入冲突
+  // ============ 1.5 引用 / 文件名编解码 ============
   const QUOTE_MARK = '\u2063';
   const FILE_MARK = '\u2063';
 
@@ -308,7 +308,6 @@
     }
   }
 
-  // 把文件名隐形附加到 url 前面（服务端不会解析 url，原样存储转发）
   function encodeFileUrl(name, url) {
     if (!name) return url;
     try {
@@ -317,7 +316,6 @@
     } catch (e) { return url; }
   }
 
-  // 从 url 中拆出文件名与真实资源地址；老消息无文件名时 name 为空
   function parseFileUrl(raw) {
     if (typeof raw !== 'string' || !raw || raw.charCodeAt(0) !== 0x2063) {
       return { name: '', url: raw || '' };
@@ -334,17 +332,11 @@
     }
   }
 
-  // ============ 1.6 Token 存取（免登录认证） ============
+  // ============ 1.6 Token 存取 ============
   const TOKEN_KEY = 'chat_token';
-  function getToken() {
-    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
-  }
-  function saveToken(t) {
-    try { if (t) localStorage.setItem(TOKEN_KEY, String(t)); } catch (e) {}
-  }
-  function clearToken() {
-    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
-  }
+  function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function saveToken(t) { try { if (t) localStorage.setItem(TOKEN_KEY, String(t)); } catch (e) {} }
+  function clearToken() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
 
   // ================= 2. 全局状态 =================
   const state = {
@@ -480,8 +472,13 @@
           }
         } catch (e) {}
       } else {
+        // 非当前聊天收到新消息：标记未读 + 更新时间 + 重新渲染（会自动重新排序）
         const f = state.friends.find(f => normStr(f.chat_id) === normStr(pushChatId));
-        if (f) { f.is_new = 1; renderSidebar(); }
+        if (f) {
+          f.is_new = 1;
+          f.last_time = Math.floor(Date.now() / 1000);
+          renderSidebar();
+        }
       }
     } else if (data.type === 'new_apply') {
       refreshApplies();
@@ -492,17 +489,30 @@
 
   // ================= 4. 渲染 =================
   function renderSidebar() {
+    // 按 last_time 降序排序（最近消息在前）；无时间按显示名排序
+    const sortedFriends = state.friends.slice().sort((a, b) => {
+      const ta = Number(a.last_time) || 0;
+      const tb = Number(b.last_time) || 0;
+      if (ta !== tb) return tb - ta;
+      return String(a.display_name || '').localeCompare(String(b.display_name || ''), 'zh-CN');
+    });
+
     let html = `<div class="chat-item ${state.currentChatId === 'group_main' ? 'active' : ''}" data-id="group_main" data-name="主群">
                   <div class="chat-name"><span class="chat-name-text">🌐 主群</span></div>
                 </div>`;
-    state.friends.forEach(f => {
+    sortedFriends.forEach(f => {
+      // 强制使用 Number 转换兼容 "1" 或 true
+      const isUnread = Number(f.is_new) === 1;
       html += `<div class="chat-item ${normStr(state.currentChatId) === normStr(f.chat_id) ? 'active' : ''}"
                     data-id="${escapeHtml(f.chat_id)}" data-name="${escapeHtml(f.display_name)}">
                  <div class="chat-name">
                    <span class="chat-name-text">${escapeHtml(f.display_name)}</span>
-                   ${f.is_new == 1 ? '<span class="unread-dot"></span>' : ''}
                  </div>
-                 <div class="chat-time">${escapeHtml(formatTime(f.last_time))}</div>
+                 <div class="chat-meta">
+                   ${isUnread 
+                     ? '<span class="unread-dot" title="有未读消息"></span>' 
+                     : `<span class="chat-time">${escapeHtml(formatTime(f.last_time))}</span>`}
+                 </div>
                </div>`;
     });
     $('chat-list').innerHTML = html;
@@ -565,7 +575,6 @@
         const src = resolveUrl(msg.url);
         content = `<img src="${escapeHtml(src)}" alt="image" loading="lazy" />`;
       } else if (msg.msg_type === 'file') {
-        // 解析隐形附加的文件名
         const pf = parseFileUrl(msg.url);
         const href = resolveUrl(pf.url);
         const fname = pf.name || '下载文件';
@@ -618,7 +627,7 @@
     $('apply-list').innerHTML = html;
   }
 
-  // ============ 4.5 引用相关渲染与交互 ============
+  // ============ 4.5 引用相关 ============
   function renderQuoteBar() {
     const bar = $('quote-bar');
     if (!state.quoteTarget) {
@@ -969,7 +978,6 @@
     const reader = new FileReader();
     reader.onload = async () => {
       const dataUrl = String(reader.result || '');
-      // 文件消息把文件名隐形附加到 url 前，图片不加
       const url = msg_type === 'file' ? encodeFileUrl(file.name, dataUrl) : dataUrl;
       await sendContent({ msg_type, url });
     };
@@ -1042,7 +1050,7 @@
     const name = item.dataset.name;
     $('chat-title').innerText = name;
     const f = state.friends.find(f => normStr(f.chat_id) === normStr(id));
-    if (f) f.is_new = 0;
+    if (f) f.is_new = 0; // 点击后清除未读状态
     loadMessages(id);
     renderSidebar();
     sendRequest('readed', { chat_id: id }).catch(() => {});

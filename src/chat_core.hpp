@@ -281,7 +281,7 @@ string handle_get_friend_list(const string &username,const int &event_id)
 	auto res=stmt.step();
 	while(res.first==SQLITE_ROW)
 	{
-		arr.push_back({{"friend_name",res.second[1].val_text},{"is_new",res.second[2].val_int},{"last_time",res.second[3].val_int}});
+		arr.push_back({{"friend_name",res.second[1].val_text},{"is_new",res.second[3].val_int},{"last_time",res.second[2].val_int}});
 		res=stmt.step();
 	}
 	return json({{"event",event_id},{"type","friend_list"},{"list",arr}}).dump();
